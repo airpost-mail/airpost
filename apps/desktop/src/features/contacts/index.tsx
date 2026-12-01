@@ -1,3 +1,6 @@
+import React from 'react';
+import { ipcRenderer } from 'electron';
+import { NavRailItem, updateSectionMenu } from '../../components/nav-rail';
 import WorkspaceStore from '../../data/stores/workspace';
 import ComponentRegistry from '../../packages/component-registry';
 import * as Actions from '../../data/actions';
@@ -12,55 +15,72 @@ import { ContactDetail } from './detail';
 import { Store } from './store';
 import { exportContactsToFile, importContactsFromFile } from './files';
 
-function adjustMenus() {
-  const contactMenu: (typeof AppEnv.menu.template)[0] = {
-    id: 'Contact',
-    label: localized('Contact'),
-    submenu: [
-      {
-        label: localized('New Contact'),
-        command: 'core:add-item',
-      },
-      { type: 'separator' },
-      {
-        label: localized('Import vCards...'),
-        command: 'contacts:import-vcf',
-      },
-      {
-        label: localized('Export All vCards...'),
-        command: 'contacts:export-vcf-all',
-      },
-      {
-        label: localized('Export Selected...'),
-        command: 'contacts:export-vcf-selected',
-      },
-      { type: 'separator' },
-      {
-        label: localized('Edit Contact'),
-        command: 'core:edit-item',
-      },
-      {
-        label: localized('Delete Contact'),
-        command: 'core:delete-item',
-      },
-      { type: 'separator' },
-      {
-        label: localized('Remove from Group'),
-        command: 'core:remove-from-view',
-      },
-    ],
-  };
+const contactMenu: (typeof AppEnv.menu.template)[0] = {
+  id: 'Contact',
+  label: localized('Contact'),
+  submenu: [
+    {
+      label: localized('New Contact'),
+      command: 'core:add-item',
+    },
+    { type: 'separator' },
+    {
+      label: localized('Import vCards...'),
+      command: 'contacts:import-vcf',
+    },
+    {
+      label: localized('Export All vCards...'),
+      command: 'contacts:export-vcf-all',
+    },
+    {
+      label: localized('Export Selected...'),
+      command: 'contacts:export-vcf-selected',
+    },
+    { type: 'separator' },
+    {
+      label: localized('Edit Contact'),
+      command: 'core:edit-item',
+    },
+    {
+      label: localized('Delete Contact'),
+      command: 'core:delete-item',
+    },
+    { type: 'separator' },
+    {
+      label: localized('Remove from Group'),
+      command: 'core:remove-from-view',
+    },
+  ],
+};
 
-  const template = AppEnv.menu.template.filter(
-    (item) => item.id !== 'Thread' && item.id !== 'View'
-  );
-  const editIndex = template.findIndex((item) => item.id === 'Edit');
-  template.splice(editIndex + 1, 0, contactMenu);
-
-  AppEnv.menu.template = template;
-  AppEnv.menu.update();
+function updateMenus() {
+  updateSectionMenu(WorkspaceStore.Sheet.Contacts, contactMenu);
 }
 
+// Sent by the main process for application:show-contacts, from the rail, the Window menu or the
+// shortcut.
+function onShowContacts() {
+  if (WorkspaceStore.rootSheet() !== WorkspaceStore.Sheet.Contacts) {
+    Actions.selectRootSheet(WorkspaceStore.Sheet.Contacts);
+  } else if (WorkspaceStore.topSheet() === WorkspaceStore.Sheet.Preferences) {
+    Actions.popSheet();
+  }
+}
+
+const ContactsNavRailItem = () => (
+  <NavRailItem
+    label={localized('Contacts')}
+    iconName="person.png"
+    command="application:show-contacts"
+    isActive={() =>
+      WorkspaceStore.rootSheet() === WorkspaceStore.Sheet.Contacts &&
+      WorkspaceStore.topSheet() !== WorkspaceStore.Sheet.Preferences
+    }
+  />
+);
+ContactsNavRailItem.displayName = 'ContactsNavRailItem';
+
+let _unlistenWorkspace: (() => void) | null = null;
 let _commandDisposable: { dispose: () => void } | null = null;
 
 function resolveImportAccountId(): string | null {
@@ -76,12 +96,10 @@ function resolveImportAccountId(): string | null {
 export function activate() {
   WorkspaceStore.defineSheet(
     'Contacts',
-    { root: true },
+    // Silent: Mail stays the section the window opens on.
+    { root: true, silent: true },
     { split: ['ContactsSidebar', 'ContactsList', 'ContactsDetail'] }
   );
-
-  adjustMenus();
-  Actions.selectRootSheet(WorkspaceStore.Sheet.Contacts);
 
   _commandDisposable = AppEnv.commands.add(document.body, {
     'contacts:import-vcf': () => {
@@ -124,6 +142,10 @@ export function activate() {
   ComponentRegistry.register(AddContactToolbar, {
     location: WorkspaceStore.Location.ContactsSidebar.Toolbar,
   });
+  ComponentRegistry.register(ContactsNavRailItem, { role: 'NavRail:Item' });
+
+  _unlistenWorkspace = WorkspaceStore.listen(updateMenus);
+  ipcRenderer.on('show-contacts', onShowContacts);
 }
 
 export function deactivate() {
@@ -133,6 +155,11 @@ export function deactivate() {
   ComponentRegistry.unregister(ContactDetail);
   ComponentRegistry.unregister(ContactDetailToolbar);
   ComponentRegistry.unregister(AddContactToolbar);
+  ComponentRegistry.unregister(ContactsNavRailItem);
   _commandDisposable?.dispose();
   _commandDisposable = null;
+  _unlistenWorkspace?.();
+  _unlistenWorkspace = null;
+  updateSectionMenu(null, contactMenu);
+  ipcRenderer.removeListener('show-contacts', onShowContacts);
 }

@@ -128,7 +128,8 @@ body.is-blurred {
 /* Transparent by default, so the toolbar shows through; a theme can give a column's part of
    the toolbar the column's colour. */
 .toolbar-RootSidebar,
-.toolbar-CalendarSidebar {
+.toolbar-CalendarSidebar,
+.toolbar-ContactsSidebar {
   background-color: var(--sidebar-toolbar-background);
   /* Covers the bar's 1px bottom border, which paints the bar's own (content-coloured) background
      when --toolbar-border is transparent, so a coloured sidebar runs straight into its column. */
@@ -260,12 +261,13 @@ body.is-blurred {
     align-self: center;
   }
   /* :where() keeps these at the specificity of the two rules above; they win by order. */
-  :where(.toolbar-RootSidebar, .toolbar-CalendarSidebar) .btn-toolbar {
+  :where(.toolbar-RootSidebar, .toolbar-CalendarSidebar, .toolbar-ContactsSidebar) .btn-toolbar {
     img.content-mask {
       background-color: color-mix(in srgb, var(--sidebar-toolbar-foreground) 80%, transparent);
     }
   }
-  :where(.toolbar-RootSidebar, .toolbar-CalendarSidebar) .btn-toolbar:active {
+  :where(.toolbar-RootSidebar, .toolbar-CalendarSidebar, .toolbar-ContactsSidebar)
+    .btn-toolbar:active {
     img.content-mask {
       background-color: color-mix(in srgb, var(--sidebar-toolbar-foreground) 90%, transparent);
     }
@@ -541,7 +543,7 @@ body.is-blurred {
     }
     /* The same capsule drawn from the sidebar's toolbar tokens. The :is() lifts kit icon buttons
        (compose) above the kit's own toolbar-variant fill, which would otherwise win on load order. */
-    :where(.toolbar-RootSidebar, .toolbar-CalendarSidebar)
+    :where(.toolbar-RootSidebar, .toolbar-CalendarSidebar, .toolbar-ContactsSidebar)
       :is(.btn-toolbar, [data-slot='icon-button'].btn-toolbar) {
       background: color-mix(in srgb, var(--sidebar-toolbar-button) 85%, transparent);
       box-shadow:
@@ -550,13 +552,13 @@ body.is-blurred {
         0 0 0 0.5px rgba(35, 31, 32, 0.07),
         0 1px 4px rgba(35, 31, 32, 0.05);
     }
-    :where(.toolbar-RootSidebar, .toolbar-CalendarSidebar)
+    :where(.toolbar-RootSidebar, .toolbar-CalendarSidebar, .toolbar-ContactsSidebar)
       :is(.btn-toolbar, [data-slot='icon-button'].btn-toolbar):hover,
-    :where(.toolbar-RootSidebar, .toolbar-CalendarSidebar)
+    :where(.toolbar-RootSidebar, .toolbar-CalendarSidebar, .toolbar-ContactsSidebar)
       :is(.btn-toolbar, [data-slot='icon-button'].btn-toolbar).btn-disabled:hover {
       background: var(--sidebar-toolbar-button);
     }
-    :where(.toolbar-RootSidebar, .toolbar-CalendarSidebar)
+    :where(.toolbar-RootSidebar, .toolbar-CalendarSidebar, .toolbar-ContactsSidebar)
       :is(.btn-toolbar, [data-slot='icon-button'].btn-toolbar):active {
       background: color-mix(in srgb, var(--foreground) 10%, var(--sidebar-toolbar-button));
     }

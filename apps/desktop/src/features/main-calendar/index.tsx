@@ -6,7 +6,7 @@ import ComponentRegistry from '../../packages/component-registry';
 import DatabaseStore from '../../data/database/store';
 import { Event } from '../../data/models/event';
 import { localized } from '../../intl/localize';
-import { NavRailItem } from '../../components/nav-rail';
+import { NavRailItem, updateSectionMenu } from '../../components/nav-rail';
 import { QuickEventButton } from './quick-event-button';
 import { MainCalendar } from './main-calendar';
 import { CalendarSidebar } from './sidebar';
@@ -71,31 +71,8 @@ const calendarMenu: MenuItem = {
   ],
 };
 
-// Thread and View act on a thread list that's unmounted while the calendar shows, so they're
-// swapped for the Calendar menu and restored at their old positions on the way out.
-let _hiddenMenus: { index: number; item: MenuItem }[] | null = null;
-
 function updateMenus() {
-  const showing = WorkspaceStore.rootSheet() === WorkspaceStore.Sheet.Calendar;
-  if (showing === (_hiddenMenus !== null)) return;
-
-  let template = AppEnv.menu.template;
-  if (showing) {
-    const hidden: { index: number; item: MenuItem }[] = [];
-    _hiddenMenus = hidden;
-    template.forEach((item, index) => {
-      if (item.id === 'Thread' || item.id === 'View') hidden.push({ index, item });
-    });
-    template = template.filter((item) => item.id !== 'Thread' && item.id !== 'View');
-    template.splice(template.findIndex((item) => item.id === 'Edit') + 1, 0, calendarMenu);
-  } else {
-    template = template.filter((item) => item !== calendarMenu);
-    // Not showing and not null: the early return above.
-    for (const { index, item } of _hiddenMenus ?? []) template.splice(index, 0, item);
-    _hiddenMenus = null;
-  }
-  AppEnv.menu.template = template;
-  AppEnv.menu.update();
+  updateSectionMenu(WorkspaceStore.Sheet.Calendar, calendarMenu);
 }
 
 // Sent by the main process for application:show-calendar, from the Window menu or from an
@@ -166,5 +143,7 @@ export function deactivate() {
   ComponentRegistry.unregister(CalendarNavRailItem);
 
   _unlistenWorkspace?.();
+  _unlistenWorkspace = null;
+  updateSectionMenu(null, calendarMenu);
   ipcRenderer.removeListener('show-calendar', onShowCalendar);
 }

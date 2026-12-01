@@ -758,11 +758,10 @@ export default class Application extends EventEmitter {
     });
 
     this.on('application:show-contacts', () => {
-      this.windowManager.ensureWindow(WindowManager.CONTACTS_WINDOW, {});
+      this.ensureWindowsForTokenState();
       const main = this.windowManager.get(WindowManager.MAIN_WINDOW);
-      if (main) {
-        main.sendMessage('run-contact-sync');
-      }
+      main?.sendMessage('show-contacts');
+      main?.sendMessage('run-contact-sync');
     });
 
     this.on('application:view-help', () => {

@@ -69,7 +69,7 @@ export const FEATURES: FeatureManifest[] = [
   },
   {
     dir: 'contacts',
-    windowTypes: { contacts: true },
+    windowTypes: { default: true },
     syncInit: true,
     load: () => require('./contacts'),
   },

@@ -41,16 +41,18 @@ interface NavRailItemProps {
 export class NavRailItem extends React.Component<NavRailItemProps, { active: boolean }> {
   static displayName = 'NavRailItem';
 
-  _unlisten?: () => void;
-
   state = { active: this.props.isActive() };
 
+  _unlisteners: (() => void)[] = [];
+
   componentDidMount() {
-    this._unlisten = WorkspaceStore.listen(() => this.setState({ active: this.props.isActive() }));
+    // Mail's active state reads the focused perspective's sheet as well as the workspace's.
+    const update = () => this.setState({ active: this.props.isActive() });
+    this._unlisteners = [WorkspaceStore.listen(update), FocusedPerspectiveStore.listen(update)];
   }
 
   componentWillUnmount() {
-    this._unlisten?.();
+    this._unlisteners.forEach((unlisten) => unlisten());
   }
 
   render() {
@@ -70,19 +72,44 @@ export class NavRailItem extends React.Component<NavRailItemProps, { active: boo
   }
 }
 
-// Part of the rail rather than registered by the contacts package: that package loads only in the
-// Contacts window, which application:show-contacts opens or focuses. The rail lives in the main
-// window, so this item never shows as active. Rendered after the registered items to keep Mail and
-// Calendar in the Window menu's order.
-export const ContactsNavRailItem = () => (
-  <NavRailItem
-    label={localized('Contacts')}
-    iconName="person.png"
-    command="application:show-contacts"
-    isActive={() => false}
-  />
-);
-ContactsNavRailItem.displayName = 'ContactsNavRailItem';
+type MenuItem = (typeof AppEnv.menu.template)[0];
+
+// Thread and View act on a thread list that's unmounted while another section shows, so a
+// section swaps them for its own menu and they come back at their old positions on the way out.
+let _sectionMenu: MenuItem | null = null;
+let _hiddenMenus: { index: number; item: MenuItem }[] | null = null;
+
+/** Shows `menu` in place of Thread and View, or restores them with null. */
+export function setSectionMenu(menu: MenuItem | null) {
+  if (menu === _sectionMenu) return;
+  let template = AppEnv.menu.template.filter((item) => item !== _sectionMenu);
+  if (!menu) {
+    for (const { index, item } of _hiddenMenus ?? []) template.splice(index, 0, item);
+    _hiddenMenus = null;
+  } else {
+    if (!_hiddenMenus) {
+      const hidden: { index: number; item: MenuItem }[] = [];
+      template.forEach((item, index) => {
+        if (item.id === 'Thread' || item.id === 'View') hidden.push({ index, item });
+      });
+      _hiddenMenus = hidden;
+      template = template.filter((item) => item.id !== 'Thread' && item.id !== 'View');
+    }
+    template.splice(template.findIndex((item) => item.id === 'Edit') + 1, 0, menu);
+  }
+  _sectionMenu = menu;
+  AppEnv.menu.template = template;
+  AppEnv.menu.update();
+}
+
+/** Called on workspace changes by a section with its root sheet and menu. */
+export function updateSectionMenu(sheet: unknown, menu: MenuItem) {
+  if (WorkspaceStore.rootSheet() === sheet) {
+    setSectionMenu(menu);
+  } else if (_sectionMenu === menu) {
+    setSectionMenu(null);
+  }
+}
 
 /** Plugins add a section with the `NavRail:Item` role. */
 export class NavRail extends React.Component {
@@ -98,7 +125,6 @@ export class NavRail extends React.Component {
           height="auto"
           containersRequired={false}
         />
-        <ContactsNavRailItem />
         <div className="nav-rail-footer">
           <div className="nav-rail-divider" role="separator" />
           <button

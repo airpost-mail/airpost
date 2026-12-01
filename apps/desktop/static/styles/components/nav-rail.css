@@ -86,7 +86,8 @@
    still win. */
 :where(.sheet-container div:has(> .nav-rail-restore)) {
   .column-RootSidebar,
-  .column-CalendarSidebar {
+  .column-CalendarSidebar,
+  .column-ContactsSidebar {
     padding-left: 8px;
     padding-bottom: 32px;
     background-color: var(--sidebar-background);
