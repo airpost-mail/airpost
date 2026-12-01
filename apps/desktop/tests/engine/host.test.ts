@@ -163,6 +163,7 @@ describe('the serve engine client', function () {
     await until('the exit', () => exited.includes('a1'));
     fake.notify('account.state', { accountId: 'a1', state: 'running' });
     await until('the relaunch', () => launched.length === 3);
+    expect(failures).toEqual([]);
     expect(fake.stdinOf('account.add').length).toBe(2);
 
     const auth = { key: 'ErrorAuthentication', debuginfo: 'bad password', retryable: false };
