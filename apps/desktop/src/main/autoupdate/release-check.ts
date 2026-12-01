@@ -50,6 +50,11 @@ export function compareVersions(a: string, b: string): number {
   return pa[3] < pb[3] ? -1 : 1;
 }
 
+// main.js passes `${pkg.version}-${pkg.commitHash}`; the hash is a build tag, not a prerelease.
+export function stripCommitHash(version: string): string {
+  return version.replace(/-[0-9a-f]{7,40}$/i, '');
+}
+
 export function releaseVersion(release: GitHubRelease): string {
   return release.tag_name.slice(TAG_PREFIX.length);
 }
@@ -115,7 +120,7 @@ export default class ReleaseChecker {
   checking = false;
 
   constructor(version: string, configDirPath: string, resourcePath: string) {
-    this.version = version;
+    this.version = stripCommitHash(version);
     this.configDirPath = configDirPath;
     this.resourcePath = resourcePath;
   }
