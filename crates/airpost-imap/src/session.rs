@@ -195,6 +195,29 @@ fn expand_ordered(set: &str) -> Vec<u32> {
     out
 }
 
+/// The base64 SASL XOAUTH2 initial response.
+fn xoauth2_payload(user: &str, token: &str) -> String {
+    let payload = format!("user={user}\x01auth=Bearer {token}\x01\x01");
+    base64::engine::general_purpose::STANDARD.encode(payload)
+}
+
+/// Backoff before each retry of a refused XOAUTH2 login.
+const XOAUTH2_RETRY_DELAYS: [Duration; 2] = [Duration::from_secs(1), Duration::from_secs(3)];
+
+/// A refused login's error: the code from the response text, with that text kept as the
+/// detail (any echo of `secrets` redacted).
+fn login_failure(st: &StatusText, secrets: &[String]) -> MailError {
+    let response = match &st.code {
+        Some(c) => format!("[{} {}] {}", c.name, c.args, st.text),
+        None => st.text.clone(),
+    };
+    let mut detail = response.clone();
+    for secret in secrets.iter().filter(|s| !s.is_empty()) {
+        detail = detail.replace(secret.as_str(), "<redacted>");
+    }
+    MailError::new(login_error_code(&response), detail.trim().to_string())
+}
+
 /// mailcore's login error text mapping (`IMAPSession::login`).
 fn login_error_code(response: &str) -> ErrorCode {
     let table: [(&str, ErrorCode); 10] = [
@@ -605,21 +628,37 @@ impl Inner {
 
     /// `IMAPSession::login`: authenticate, CAPABILITY, `enableFeatures`, ID, NAMESPACE.
     async fn login(&mut self) -> Result<()> {
-        self.pending_caps = None;
         let user = self.config.username.clone();
-        let reply = match self.config.auth.clone() {
-            ImapAuth::Password(password) => {
-                let cmd = format!("LOGIN {} {}", astring(&user), astring(&password));
-                self.run_with(&cmd, true).await?
-            }
-            ImapAuth::XOAuth2(token) => self.authenticate_xoauth2(&user, &token).await?,
-        };
-        if !reply.ok() {
-            let response = match &reply.st.code {
-                Some(c) => format!("[{} {}] {}", c.name, c.args, reply.st.text),
-                None => reply.st.text.clone(),
+        let mut attempt = 0;
+        loop {
+            self.pending_caps = None;
+            let (reply, secrets) = match self.config.auth.clone() {
+                ImapAuth::Password(password) => {
+                    let cmd = format!("LOGIN {} {}", astring(&user), astring(&password));
+                    (self.run_with(&cmd, true).await?, vec![])
+                }
+                ImapAuth::XOAuth2(token) => {
+                    let payload = xoauth2_payload(&user, &token);
+                    (
+                        self.authenticate_xoauth2(&payload).await?,
+                        vec![token, payload],
+                    )
+                }
             };
-            return Err(reply.fail(login_error_code(&response)));
+            if reply.ok() {
+                break;
+            }
+            let err = login_failure(&reply.st, &secrets);
+            // Outlook sometimes refuses a fresh XOAUTH2 token transiently (a second
+            // near-simultaneous login, or "User is authenticated but not connected").
+            let oauth = !secrets.is_empty();
+            let Some(delay) = XOAUTH2_RETRY_DELAYS.get(attempt).filter(|_| oauth) else {
+                return Err(err);
+            };
+            attempt += 1;
+            tokio::time::sleep(*delay).await;
+            self.teardown();
+            self.connect().await?;
         }
         self.state = State::LoggedIn;
 
@@ -693,9 +732,7 @@ impl Inner {
 
     /// `mailimap_oauth2_authenticate`: the initial response inline; a continuation means
     /// the server is reporting an error, acknowledged with an empty line.
-    async fn authenticate_xoauth2(&mut self, user: &str, token: &str) -> Result<Reply> {
-        let payload = format!("user={user}\x01auth=Bearer {token}\x01\x01");
-        let b64 = base64::engine::general_purpose::STANDARD.encode(payload);
+    async fn authenticate_xoauth2(&mut self, b64: &str) -> Result<Reply> {
         let tag = self.next_tag();
         let line = format!("{tag} AUTHENTICATE XOAUTH2 {b64}\r\n");
         self.write(line.as_bytes(), true).await?;
@@ -1728,6 +1765,27 @@ mod tests {
         assert_eq!(format_ranges(set.ranges()), "1:3,5,9:*");
         assert_eq!(expand_ordered("304,319:320"), vec![304, 319, 320]);
         assert_eq!(expand_ordered("9,3:2"), vec![9, 2, 3]);
+    }
+
+    #[test]
+    fn login_failure_keeps_text_without_secrets() {
+        let st = StatusText {
+            status: Status::No,
+            code: None,
+            text: "User is authenticated but not connected. tok123".into(),
+        };
+        let e = login_failure(&st, &["tok123".into()]);
+        assert_eq!(e.code, ErrorCode::Authentication);
+        assert_eq!(
+            e.detail,
+            "User is authenticated but not connected. <redacted>"
+        );
+        let sync = e.into_sync("loginIfNeeded");
+        assert_eq!(sync.key, ErrorCode::Authentication.name());
+        assert!(sync
+            .debuginfo
+            .starts_with("loginIfNeeded: User is authenticated"));
+        assert!(!sync.debuginfo.contains("tok123"));
     }
 
     #[test]

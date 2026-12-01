@@ -305,7 +305,11 @@ impl MailError {
     }
 
     /// `throw SyncException(err, "<call>")`: the debuginfo names the failing call.
+    /// A refused login also keeps the server's text, so logs show the real reason.
     pub fn into_sync(self, call: &str) -> SyncError {
+        if self.code == ErrorCode::Authentication && !self.detail.is_empty() {
+            return SyncError::from_code(self.code, format!("{call}: {}", self.detail));
+        }
         SyncError::from_code(self.code, call)
     }
 }
