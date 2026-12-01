@@ -4,6 +4,7 @@ import * as Actions from '../../../data/actions';
 import { localized } from '../../../intl/localize';
 import { SettingsPage, SettingsSection, SettingsRow } from '../../../components/settings';
 import { Button } from '../../../components/kit/button';
+import { VerboseLoggingRow } from './verbose-logging-row';
 
 export default function PreferencesAdvanced() {
   return (
@@ -40,6 +41,7 @@ export default function PreferencesAdvanced() {
             {localized('Rebuild')}
           </Button>
         </SettingsRow>
+        <VerboseLoggingRow />
       </SettingsSection>
 
       <SettingsSection title={localized('Reset')} danger>

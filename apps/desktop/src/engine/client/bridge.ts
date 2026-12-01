@@ -201,25 +201,8 @@ export default class EngineBridge {
 
   // The supervisor follows the setting and passes it to the engine (engine.setLogLevel).
   toggleVerboseLogging() {
-    const { configDirPath } = AppEnv.getLoadSettings();
-    let message = localized('Thank you for helping debug Airpost.');
-    let phrase = 'disabled';
-
-    if (AppEnv.config.get(VERBOSE_UNTIL_KEY)) {
-      AppEnv.config.set(VERBOSE_UNTIL_KEY, 0);
-    } else {
-      AppEnv.config.set(VERBOSE_UNTIL_KEY, Date.now() + 30 * 60 * 1000);
-      phrase = 'enabled';
-      message =
-        `Verbose logging will be enabled for the next thirty minutes. This records ` +
-        `all network traffic to your mail providers and will be quite slow. Wait for your ` +
-        `problem to occur, and then submit the engine-*.log files located in the ` +
-        `directory: \n\n${configDirPath}.`;
-    }
-    AppEnv.showErrorDialog({
-      title: localized(`Verbose logging is now %@`, phrase),
-      message,
-    });
+    const until = Number(AppEnv.config.get(VERBOSE_UNTIL_KEY)) || 0;
+    AppEnv.config.set(VERBOSE_UNTIL_KEY, until > Date.now() ? 0 : Date.now() + 30 * 60 * 1000);
   }
 
   async forceRelaunchClient(account: Account) {
