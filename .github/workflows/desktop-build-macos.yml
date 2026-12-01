@@ -28,7 +28,10 @@ jobs:
         include:
           - os: macos-15
             arch: arm64
-          - os: macos-26-intel
+          # Cross-built on Apple Silicon: the Intel runners took ~45 min. The Rust engine is
+          # already built for both targets on either host, and OVERRIDE_TO_INTEL makes
+          # postinstall.js rebuild native modules and build.js package Electron for x64.
+          - os: macos-15
             arch: x64
 
     runs-on: ${{ matrix.os }}
@@ -42,6 +45,7 @@ jobs:
       HAVE_CERT: ${{ secrets.APPLE_CODESIGN_P12 != '' }}
       HAVE_PROFILE: ${{ secrets.APPLE_PROVISIONING_PROFILE_B64 != '' }}
       HAVE_AWS: ${{ secrets.AWS_ACCESS_KEY_ID != '' && vars.BUILDS_S3_BUCKET != '' }}
+      OVERRIDE_TO_INTEL: ${{ matrix.arch == 'x64' && '1' || '' }}
 
     steps:
       - name: Fail if branch is not main
@@ -75,7 +79,8 @@ jobs:
         with:
           path: |
             apps/desktop/node_modules
-          key: ${{ matrix.os }}-${{ runner.arch }}-deps-${{ hashFiles('apps/desktop/package-lock.json') }}
+          # Per target arch: both jobs run on arm64 hosts but rebuild native modules differently.
+          key: ${{ matrix.os }}-${{ matrix.arch }}-deps-${{ hashFiles('apps/desktop/package-lock.json') }}
 
       - name: Install Dependencies
         run: npm ci
