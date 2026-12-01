@@ -61,12 +61,24 @@ fn prune(q: &mut VecDeque<Instant>, now: Instant) {
 
 impl History {
     /// Records a stop at `now` with `error` (the `account.state` error) and decides what
-    /// follows.
-    pub fn record(&mut self, error: Option<&Value>, now: Instant, base: Duration) -> Decision {
+    /// follows. For an OAuth account (`oauth`) a bare login refusal never fails the account:
+    /// its token was just refreshed, so a revoked grant shows up as `invalid_grant` instead,
+    /// and Outlook refuses one of several parallel logins while the others go through.
+    pub fn record(
+        &mut self,
+        error: Option<&Value>,
+        now: Instant,
+        base: Duration,
+        oauth: bool,
+    ) -> Decision {
+        let mut soft = false;
         if let Some(error) = error.filter(|e| is_auth_failure(e)) {
             if !is_soft_auth_failure(error) {
                 return Decision::AuthFailed;
             }
+            soft = oauth;
+        }
+        if !soft && error.is_some_and(is_auth_failure) {
             self.soft_auth.push_back(now);
             prune(&mut self.soft_auth, now);
             if self.soft_auth.len() >= SOFT_AUTH_LIMIT {
@@ -75,7 +87,7 @@ impl History {
         }
         self.stops.push_back(now);
         prune(&mut self.stops, now);
-        if self.stops.len() >= CRASH_LIMIT {
+        if self.stops.len() >= CRASH_LIMIT && !soft {
             return Decision::GiveUp;
         }
         let doublings = u32::try_from(self.stops.len().saturating_sub(1)).unwrap_or(u32::MAX);
@@ -158,30 +170,31 @@ mod tests {
         let base = Duration::from_secs(5);
         let crash = json!({"key": "unhandled-exception"});
         let delays: Vec<_> = (0..4)
-            .map(|i| h.record(Some(&crash), t + Duration::from_secs(i), base))
+            .map(|i| h.record(Some(&crash), t + Duration::from_secs(i), base, false))
             .collect();
         assert_eq!(
             delays,
             [5, 10, 20, 40].map(|s| Decision::RetryIn(Duration::from_secs(s)))
         );
         assert_eq!(
-            h.record(Some(&crash), t + Duration::from_secs(5), base),
+            h.record(Some(&crash), t + Duration::from_secs(5), base, false),
             Decision::GiveUp
         );
         // Stops older than the window no longer count.
         let mut h = History::default();
         for i in 0..4 {
-            h.record(None, t + Duration::from_secs(i * 100), base);
+            h.record(None, t + Duration::from_secs(i * 100), base, false);
         }
         assert!(matches!(
-            h.record(None, t + Duration::from_secs(400), base),
+            h.record(None, t + Duration::from_secs(400), base, false),
             Decision::RetryIn(_)
         ));
         assert_eq!(
             h.record(
                 Some(&json!({"key": "ErrorOutlookLoginViaWebBrowser"})),
                 t,
-                base
+                base,
+                false
             ),
             Decision::AuthFailed
         );
@@ -194,24 +207,43 @@ mod tests {
         let base = Duration::from_secs(5);
         let auth = json!({"key": "ErrorAuthentication", "debuginfo": "loginIfNeeded"});
         assert!(matches!(
-            h.record(Some(&auth), t, base),
+            h.record(Some(&auth), t, base, false),
             Decision::RetryIn(_)
         ));
         assert!(matches!(
-            h.record(Some(&auth), t + Duration::from_secs(10), base),
+            h.record(Some(&auth), t + Duration::from_secs(10), base, false),
             Decision::RetryIn(_)
         ));
         assert_eq!(
-            h.record(Some(&auth), t + Duration::from_secs(30), base),
+            h.record(Some(&auth), t + Duration::from_secs(30), base, false),
             Decision::AuthFailed
         );
         // Spread out past the window, they keep retrying.
         let mut h = History::default();
         for i in 0..4 {
             assert!(matches!(
-                h.record(Some(&auth), t + Duration::from_secs(i * 400), base),
+                h.record(Some(&auth), t + Duration::from_secs(i * 400), base, false),
                 Decision::RetryIn(_)
             ));
         }
+    }
+
+    #[test]
+    fn oauth_login_refusals_keep_retrying() {
+        let mut h = History::default();
+        let t = Instant::now();
+        let base = Duration::from_secs(5);
+        let auth = json!({"key": "ErrorAuthentication", "debuginfo": "loginIfNeeded"});
+        for i in 0..10 {
+            assert!(matches!(
+                h.record(Some(&auth), t + Duration::from_secs(i), base, true),
+                Decision::RetryIn(_)
+            ));
+        }
+        let revoked = json!({"key": "ErrorAuthentication", "debuginfo": "invalid_grant"});
+        assert_eq!(
+            h.record(Some(&revoked), t + Duration::from_secs(20), base, true),
+            Decision::AuthFailed
+        );
     }
 }

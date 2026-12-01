@@ -1025,11 +1025,12 @@ impl Engine {
             airpost_core::log::flush();
             return;
         }
+        let oauth = !slot.account.refresh_token().is_empty();
         let decision = self
             .restarts_lock()
             .entry(id.to_owned())
             .or_default()
-            .record(error.as_ref(), Instant::now(), self.restart_delay);
+            .record(error.as_ref(), Instant::now(), self.restart_delay, oauth);
         let delay = match decision {
             Decision::AuthFailed => {
                 slot.auth_failed = true;
