@@ -156,6 +156,11 @@ export const FEATURES: FeatureManifest[] = [
     load: () => require('./send-and-archive'),
   },
   {
+    dir: 'subscriptions',
+    windowTypes: { default: true },
+    load: () => require('./subscriptions'),
+  },
+  {
     dir: 'system-tray',
     windowTypes: { default: true },
     load: () => require('./system-tray'),

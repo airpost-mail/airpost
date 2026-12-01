@@ -764,6 +764,11 @@ export default class Application extends EventEmitter {
       main?.sendMessage('run-contact-sync');
     });
 
+    this.on('application:show-subscriptions', () => {
+      this.ensureWindowsForTokenState();
+      this.windowManager.get(WindowManager.MAIN_WINDOW)?.sendMessage('show-subscriptions');
+    });
+
     this.on('application:view-help', () => {
       shell.openExternal('https://github.com/airpost-mail/airpost#readme');
     });

@@ -213,6 +213,7 @@ module.exports = {
           label: localized('Contacts'),
           command: 'application:show-contacts',
         },
+        { label: localized('Subscriptions'), command: 'application:show-subscriptions' },
         { type: 'separator', id: 'window-list-separator' },
         { type: 'separator', id: 'account-shortcuts-separator' },
       ],
