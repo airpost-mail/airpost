@@ -30,10 +30,13 @@ interface Props {
   run?: Runner;
 }
 
+type Action = 'install' | 'uninstall' | 'start';
+
 interface State {
   statuses: ServiceStatuses | null;
   busy: LocalServiceName | null;
-  errors: { [name in LocalServiceName]?: string | null };
+  /** The last failed action per service, with launchctl's or systemctl's message. */
+  errors: { [name in LocalServiceName]?: { action: Action; message: string } | null };
   pairing: Pairing | null;
   pairingBusy: boolean;
 }
@@ -66,12 +69,16 @@ export class ServicesRows extends React.Component<Props, State> {
     return this.state.statuses ? findService(this.state.statuses, name) : null;
   }
 
-  _run = async (name: LocalServiceName, action: 'install' | 'uninstall' | 'start') => {
+  _run = async (name: LocalServiceName, action: Action) => {
     this.setState({ busy: name, errors: { ...this.state.errors, [name]: null } });
     const result = await runServiceCommand(name, action, { run: this.props.run });
     if (!this._mounted) return;
     if (name === 'gateway' && action === 'uninstall') this.setState({ pairing: null });
-    this.setState({ busy: null, errors: { ...this.state.errors, [name]: result.error } });
+    this.setState({ busy: null, errors: {
+        ...this.state.errors,
+        [name]: result.error ? { action, message: result.error } : null,
+      },
+    });
     await this._refresh();
   };
 
@@ -83,9 +90,18 @@ export class ServicesRows extends React.Component<Props, State> {
 
   _error(name: LocalServiceName) {
     const error = this.state.errors[name];
-    return error ? (
-      <span className="command-line-error"> {localized('Couldn’t change it: %@', error)}</span>
-    ) : null;
+    if (!error) return null;
+    // The command can fail and still leave the service where it was asked to be (launchctl
+    // erroring on a job that is already loaded); the current state wins over a stale error.
+    const service = this._service(name);
+    const reached =
+      error.action === 'uninstall' ? service && !service.installed : service?.running;
+    return reached ? null : (
+      <span className="command-line-error">
+        {' '}
+        {localized('Couldn’t change it: %@', error.message)}
+      </span>
+    );
   }
 
   /** The airpost in this build can't list or run services. */

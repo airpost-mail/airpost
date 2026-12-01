@@ -29,6 +29,12 @@ export interface LocalService {
   port: number | null;
   unit: string | null;
   bin: string | null;
+  /**
+   * Whether launchd or systemd has the unit loaded; null when airpost couldn't ask. An installed
+   * unit that isn't loaded runs nothing until login or `start`, and a process running anyway
+   * (the app's own engine) isn't the service's.
+   */
+  loaded?: boolean | null;
   /** Socket-activated: launchd or systemd holds the port and starts it on the first connection. */
   onDemand?: boolean;
 }
@@ -59,9 +65,10 @@ export async function serviceStatuses(run: Runner = runAirpost): Promise<Service
     const parsed = JSON.parse(result.stdout);
     if (Array.isArray(parsed?.services)) {
       // An on-demand unit reports running: false until its first connection, but it's serving.
-      const services = (parsed.services as LocalService[]).map((s) =>
-        s.installed && s.onDemand ? { ...s, running: true } : s
-      );
+      const services = (parsed.services as LocalService[]).map((s) => {
+        if (s.installed && s.loaded === false) return { ...s, running: false };
+        return s.installed && s.onDemand ? { ...s, running: true } : s;
+      });
       return { services, error: null };
     }
   } catch (err) {
@@ -153,7 +160,7 @@ export function servicePill(service: LocalService | null): { kind: StatusKind; t
   if (!service || !service.installed) return { kind: 'off', text: localized('Off') };
   return service.running
     ? { kind: 'ok', text: localized('Running') }
-    : { kind: 'warn', text: localized('Not running') };
+    : { kind: 'warn', text: localized('Installed, not running') };
 }
 
 /** How often an open pane asks airpost again, so a service started or stopped elsewhere shows. */
