@@ -100,6 +100,8 @@ printed them; var(--muted-foreground) on .mailspring-import and var(--btn-icon-c
     position: fixed;
     width: auto;
     height: auto;
+    /* They sit in the top bar's drag region, which swallows clicks unless exempted. */
+    -webkit-app-region: no-drag;
   }
   .close {
     z-index: 100;
