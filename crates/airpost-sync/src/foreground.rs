@@ -127,7 +127,13 @@ impl ForegroundControl {
 }
 
 /// The thread body (`runForegroundSyncWorker`). Returns when the account stops.
+/// Gap between the background worker's login and the foreground's first one.
+const FIRST_LOGIN_GAP: std::time::Duration = std::time::Duration::from_secs(2);
+
 pub fn run_foreground(ctx: WorkerContext) {
+    // The background worker just logged in with the same token; Outlook can refuse a
+    // second login that lands right on top of the first.
+    std::thread::sleep(FIRST_LOGIN_GAP);
     let mut fg = match Foreground::new(ctx.clone()) {
         Ok(f) => f,
         Err(e) => return ctx.fail_with(&e),
