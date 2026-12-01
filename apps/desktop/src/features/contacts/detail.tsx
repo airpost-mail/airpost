@@ -180,7 +180,6 @@ class ContactDetailWithFocus extends React.Component<ContactDetailProps, Contact
             <Button variant="outline" onClick={this.onCancel}>
               {localized('Cancel')}
             </Button>
-            <div style={{ flex: 1 }} />
             <Button onClick={this.onSaveChanges}>{localized('Save Changes')}</Button>
           </div>
         )}

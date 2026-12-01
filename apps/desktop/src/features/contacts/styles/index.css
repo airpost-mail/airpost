@@ -106,45 +106,102 @@
     right: 40px;
     top: 15px;
   }
+  .contact-edit-form {
+    max-width: 640px;
+    width: 100%;
+    margin: 0 auto;
+    padding: 28px 32px 40px;
+    box-sizing: border-box;
+  }
   .contact-edit-section {
-    display: flex;
+    display: grid;
+    grid-template-columns: 40px minmax(0, 1fr);
+    column-gap: 16px;
+    padding: 18px 0 8px;
+    border-top: 1px solid var(--border);
+    &:first-child {
+      border-top: none;
+      padding-top: 0;
+    }
   }
   .contact-edit-section-content {
-    flex: 1;
-    margin-bottom: 15px;
+    min-width: 0;
+    /* Single fields reserve the list editors' add/remove column so right edges line up. */
+    > .contact-edit-field,
+    > .contact-edit-twoup {
+      margin-right: 68px;
+    }
   }
+  /* Aligned with the first input: label line (20px) + half the input height. */
   .contact-edit-section-icon {
-    width: 58px;
-    padding: 0 10px;
-    text-align: right;
-    margin-top: 27px;
-    color: var(--muted-foreground);
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    height: 26px;
+    margin-top: 20px;
+    color: var(--primary);
     svg {
-      max-width: 15px;
-      max-height: 15px;
+      width: 16px;
+      height: 16px;
       fill: currentColor;
     }
   }
-
-  .contact-edit-twoup {
-    flex: 1;
-    display: flex;
-    .contact-edit-field {
-      margin-right: 6px;
-      &:last-child {
-        margin-right: 0;
-      }
+  .contact-edit-section:first-child .contact-edit-section-icon {
+    height: auto;
+    margin-top: 8px;
+    padding-top: 2px;
+    align-items: flex-start;
+    overflow: visible;
+    .profile-photo,
+    .default-profile-image {
+      border-radius: 50%;
+      overflow: hidden;
     }
   }
 
-  label {
-    font-size: 0.9rem;
+  .contact-edit-stack {
+    display: flex;
+    flex-direction: column;
+    flex: 1;
+    min-width: 0;
+  }
+  .contact-edit-twoup {
+    flex: 1;
+    min-width: 0;
+    display: grid;
+    grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
+    column-gap: 10px;
+    .contact-edit-field {
+      margin-right: 0;
+    }
+  }
+
+  label,
+  .yymmdd-fieldset legend {
+    font-size: 12px;
+    font-weight: 500;
+    line-height: 16px;
     color: var(--muted-foreground);
-    display: inline-block;
+  }
+  label {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    width: 100%;
+  }
+  .form-spacer {
+    display: block;
+    height: 20px;
   }
   .contact-edit-field {
     flex: 1;
-    margin-bottom: 10px;
+    min-width: 0;
+    margin-bottom: 12px;
+    input,
+    textarea {
+      width: 100%;
+      box-sizing: border-box;
+    }
     .menu {
       position: relative;
     }
@@ -168,20 +225,54 @@
     }
   }
   .contact-notes-textarea {
-    min-height: 80px;
+    min-height: 96px;
   }
+
+  .yymmdd-fieldset {
+    border: 0;
+    padding: 0;
+    margin: 0;
+    min-width: 0;
+    flex: 1;
+    legend {
+      padding: 0;
+      margin-bottom: 4px;
+    }
+  }
+  .yymmdd-inputs {
+    display: flex;
+    align-items: flex-start;
+    gap: 8px;
+    .contact-edit-field {
+      flex: none;
+      width: 72px;
+      &:first-child {
+        width: 96px;
+      }
+    }
+  }
+  .yymmdd-sep {
+    line-height: 26px;
+    color: var(--muted-foreground);
+  }
+
   .list-editor-item {
     display: flex;
+    gap: 6px;
     .remove,
     .add,
     .add-spacer {
       flex: none;
       padding: 0;
-      width: 25px;
-      height: 25px;
-      margin-top: 21px;
-      margin-left: 7px;
-      font-size: 1.1rem;
+      width: 28px;
+      height: 28px;
+      margin-top: 24px;
+      font-size: 1rem;
+      line-height: 1;
+    }
+    .add {
+      color: var(--primary);
+      border-color: color-mix(in oklab, var(--primary) 45%, var(--border));
     }
   }
 }
@@ -196,7 +287,9 @@
 }
 
 .contact-edit-footer {
-  padding: 10px;
+  padding: 12px 20px;
+  gap: 8px;
+  justify-content: flex-end;
   display: flex;
   align-items: space-between;
   border-top: 1px solid var(--border);

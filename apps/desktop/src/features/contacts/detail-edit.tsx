@@ -68,9 +68,9 @@ export class ContactDetailEdit extends React.Component<{
     const { onChange, contact, data } = this.props;
 
     return (
-      <div className="contact-detail-content-wrap">
+      <div className="contact-detail-content-wrap contact-edit-form">
         <div className="contact-edit-section">
-          <div className="contact-edit-section-icon" style={{ padding: 0, marginTop: 0 }}>
+          <div className="contact-edit-section-icon">
             <ContactProfilePhoto contact={contact} loading={false} avatar={data.photoURL} />
           </div>
           <div className="contact-edit-section-content">
@@ -124,7 +124,7 @@ export class ContactDetailEdit extends React.Component<{
                   onChange={(e) => onChange({ title: e.currentTarget.value })}
                 />
               </div>
-              <div className="contact-edit-field" style={{ flex: 0.7 }}>
+              <div className="contact-edit-field">
                 <LabeledTextField
                   label="Company"
                   value={data.company}
@@ -154,7 +154,7 @@ export class ContactDetailEdit extends React.Component<{
                       onChange={(e) => onChange({ value: e.currentTarget.value })}
                     />
                   </div>
-                  <div className="contact-edit-field" style={{ flex: 0.7 }}>
+                  <div className="contact-edit-field">
                     <span aria-hidden="true" className="form-spacer" />
                     <TypeaheadFreeInput
                       placeholder="Label"
@@ -188,7 +188,7 @@ export class ContactDetailEdit extends React.Component<{
                       onChange={(e) => onChange({ value: e.currentTarget.value })}
                     />
                   </div>
-                  <div className="contact-edit-field" style={{ flex: 0.7 }}>
+                  <div className="contact-edit-field">
                     <span aria-hidden="true" className="form-spacer" />
                     <TypeaheadFreeInput
                       placeholder="Label"
@@ -222,7 +222,7 @@ export class ContactDetailEdit extends React.Component<{
               onChange={(items) => onChange({ addresses: items })}
             >
               {(item, onChange) => (
-                <div style={{ display: 'flex', flexDirection: 'column', flex: 1 }}>
+                <div className="contact-edit-stack">
                   <div className="contact-edit-field">
                     <LabeledTextField
                       label="Street Address"
@@ -252,7 +252,7 @@ export class ContactDetailEdit extends React.Component<{
                         onChange={(e) => onChange({ region: e.currentTarget.value })}
                       />
                     </div>
-                    <div className="contact-edit-field" style={{ flex: 0.7 }}>
+                    <div className="contact-edit-field">
                       <LabeledTextField
                         label="Postal Code"
                         value={item.postalCode}
@@ -261,22 +261,24 @@ export class ContactDetailEdit extends React.Component<{
                     </div>
                   </div>
 
-                  <div className="contact-edit-field">
-                    <LabeledTextField
-                      label="Country"
-                      value={item.country}
-                      onChange={(e) => onChange({ country: e.currentTarget.value })}
-                    />
-                  </div>
-                  <div className="contact-edit-field" style={{ flex: 0.7 }}>
-                    <span aria-hidden="true" className="form-spacer" />
-                    <TypeaheadFreeInput
-                      aria-label="Type"
-                      placeholder="Label"
-                      suggestions={BaseTypes}
-                      value={item.type || ''}
-                      onChange={(e) => onChange({ type: e.currentTarget.value })}
-                    />
+                  <div className="contact-edit-twoup">
+                    <div className="contact-edit-field">
+                      <LabeledTextField
+                        label="Country"
+                        value={item.country}
+                        onChange={(e) => onChange({ country: e.currentTarget.value })}
+                      />
+                    </div>
+                    <div className="contact-edit-field">
+                      <span aria-hidden="true" className="form-spacer" />
+                      <TypeaheadFreeInput
+                        aria-label="Type"
+                        placeholder="Label"
+                        suggestions={BaseTypes}
+                        value={item.type || ''}
+                        onChange={(e) => onChange({ type: e.currentTarget.value })}
+                      />
+                    </div>
                   </div>
                 </div>
               )}
@@ -319,7 +321,7 @@ export class ContactDetailEdit extends React.Component<{
                         onChange={(e) => onChange({ person: e.currentTarget.value })}
                       />
                     </div>
-                    <div className="contact-edit-field" style={{ flex: 0.7 }}>
+                    <div className="contact-edit-field">
                       <span aria-hidden="true" className="form-spacer" />
                       <TypeaheadFreeInput
                         placeholder="Label"
@@ -353,7 +355,7 @@ export class ContactDetailEdit extends React.Component<{
                       onChange={(e) => onChange({ value: e.currentTarget.value })}
                     />
                   </div>
-                  <div className="contact-edit-field" style={{ flex: 0.7 }}>
+                  <div className="contact-edit-field">
                     <span aria-hidden="true" className="form-spacer" />
                     <TypeaheadFreeInput
                       placeholder="Label"
