@@ -86,7 +86,9 @@ export function useConnectionState(): ConnectionState {
 export function accountFromListEntry(e: AccountListEntry): AccountJSON {
   // `syncState` and `syncError` as the desktop writes them.
   const a = (e.account ?? {}) as Partial<AccountJSON>;
-  const stopped = e.state === 'stopped';
+  // A stop with `retryAt` is the engine's restart policy retrying a transient failure: not an
+  // error yet. Only a stop it gave up on (no `retryAt`) or an auth refusal shows one.
+  const stopped = e.state === 'stopped' && !e.retryAt;
   return {
     name: '',
     provider: 'imap',
@@ -102,7 +104,7 @@ export function accountFromListEntry(e: AccountListEntry): AccountJSON {
     aid: e.accountId,
     v: a.v ?? 0,
     emailAddress: a.emailAddress ?? e.email,
-    syncState: stopped ? 'sync_error' : (a.syncState ?? 'ok'),
+    syncState: stopped ? (e.authFailed ? 'invalid' : 'sync_error') : (a.syncState ?? 'ok'),
     syncError: stopped ? (e.error ?? a.syncError ?? {}) : (a.syncError ?? null),
   };
 }
