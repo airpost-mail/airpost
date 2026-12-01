@@ -38,7 +38,6 @@ export class YYMMDDInput extends React.Component<YYMMDDInputProps> {
               type="number"
               aria-label="Year"
               defaultValue={`${year}`}
-              
               placeholder="YYYY"
               onBlur={this._onBlur}
             />
@@ -51,7 +50,6 @@ export class YYMMDDInput extends React.Component<YYMMDDInputProps> {
               max={12}
               min={1}
               ref={this._month}
-              
               aria-label="Month"
               placeholder="MM"
               type="number"
@@ -70,7 +68,6 @@ export class YYMMDDInput extends React.Component<YYMMDDInputProps> {
               aria-label="Day"
               placeholder="DD"
               type="number"
-              
               defaultValue={`${day}`}
               onBlur={this._onBlur}
             />

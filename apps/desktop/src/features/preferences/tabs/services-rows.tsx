@@ -74,7 +74,9 @@ export class ServicesRows extends React.Component<Props, State> {
     const result = await runServiceCommand(name, action, { run: this.props.run });
     if (!this._mounted) return;
     if (name === 'gateway' && action === 'uninstall') this.setState({ pairing: null });
-    this.setState({ busy: null, errors: {
+    this.setState({
+      busy: null,
+      errors: {
         ...this.state.errors,
         [name]: result.error ? { action, message: result.error } : null,
       },
@@ -94,8 +96,7 @@ export class ServicesRows extends React.Component<Props, State> {
     // The command can fail and still leave the service where it was asked to be (launchctl
     // erroring on a job that is already loaded); the current state wins over a stale error.
     const service = this._service(name);
-    const reached =
-      error.action === 'uninstall' ? service && !service.installed : service?.running;
+    const reached = error.action === 'uninstall' ? service && !service.installed : service?.running;
     return reached ? null : (
       <span className="command-line-error">
         {' '}
