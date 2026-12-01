@@ -16,29 +16,38 @@ interface AddContactToolbarProps {
   focusedId?: string;
 }
 
+// The selected account's, or the first account's when the list isn't one account's.
+function targetAccount(perspective: ContactsPerspective) {
+  if ('accountId' in perspective && perspective.accountId) {
+    return AccountStore.accountForId(perspective.accountId);
+  }
+  return AccountStore.accounts()[0];
+}
+
 class AddContactToolbarWithData extends React.Component<AddContactToolbarProps> {
   constructor(props: AddContactToolbarProps) {
     super(props);
   }
 
   onAdd = () => {
+    const acct = targetAccount(this.props.perspective);
+    if (!acct) return;
+    if (showGPeopleReadonlyNotice(acct.id)) return;
+
+    // From All Contacts or Found in Mail, which take no new contacts, switch to the account's
+    // own contacts so the new one is created and shown there.
     const { perspective } = this.props;
-
-    if (!('accountId' in perspective)) return;
-    if (showGPeopleReadonlyNotice(perspective.accountId)) return;
-
+    if (!('accountId' in perspective) || perspective.type === 'found-in-mail') {
+      Store.setPerspective({ accountId: acct.id, type: 'all', label: localized('All Contacts') });
+    }
     Actions.setFocus({ collection: 'contact', item: null });
     Store.setEditing('new');
   };
 
   render() {
     const { editing, perspective } = this.props;
-    const enabled =
-      'accountId' in perspective &&
-      editing === false &&
-      perspective.accountId &&
-      perspective.type !== 'found-in-mail';
-    const acct = 'accountId' in perspective && AccountStore.accountForId(perspective.accountId);
+    const acct = targetAccount(perspective);
+    const enabled = editing === false && !!acct;
     const label = acct
       ? localized('New contact in %@', acct.label)
       : localized('Select an account to add a contact.');
