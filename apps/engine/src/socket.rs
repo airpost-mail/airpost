@@ -1408,6 +1408,7 @@ pub(crate) fn dispatch_on(server: &Server, account_id: &str, request: Request) -
 fn features(server: &Server) -> Vec<String> {
     let mut out: Vec<String> = [
         feature::COUNTS,
+        feature::SUBSCRIPTIONS,
         feature::TASKS_LIST,
         feature::METADATA_LIST,
         feature::MESSAGE_HIDDEN,

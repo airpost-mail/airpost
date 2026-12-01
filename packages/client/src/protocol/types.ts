@@ -3971,6 +3971,14 @@ export interface RpcMethods {
     params: SubscribeParams;
     result: SubscribeResult;
   };
+  /**
+   * Senders of list mail, one row per address across the accounts
+   * (`feature::SUBSCRIPTIONS`).
+   */
+  'subscriptions.list': {
+    params: SubscriptionsListParams;
+    result: SubscriptionsListResult;
+  };
   'sync.wake': {
     params: SyncWakeParams;
     result: Empty;
@@ -4316,6 +4324,52 @@ export interface SubscribeResult {
   feed: string;
   resumed?: boolean;
   seq: number;
+}
+/**
+ * `subscriptions.list`. `accounts` null (or absent) means every account the engine holds.
+ */
+export interface SubscriptionsListParams {
+  accounts?: string[] | null;
+}
+/**
+ * The senders, most messages first (then newest first), at most `SUBSCRIPTIONS_MAX`.
+ */
+export interface SubscriptionsListResult {
+  subscriptions: Subscription[];
+}
+/**
+ * One sender of list mail: an address that sent at least one stored message carrying a
+ * `List-Unsubscribe` header. The counts cover every non-draft message from the address in
+ * the accounts, header or not; the header is stored only once a body is fetched.
+ */
+export interface Subscription {
+  /**
+   * The accounts the sender's mail is in.
+   */
+  accounts: string[];
+  count: number;
+  /**
+   * The address, lowercased.
+   */
+  email: string;
+  /**
+   * Unix seconds of the newest message.
+   */
+  lastReceived: number;
+  /**
+   * Which methods that header offers: `one-click`, `mailto`, `web`.
+   */
+  methods: string[];
+  /**
+   * The display name on the newest message, or "".
+   */
+  name: string;
+  unread: number;
+  /**
+   * The newest message carrying `List-Unsubscribe`, for `messages.unsubscribe`.
+   */
+  unsubscribeAccountId: string;
+  unsubscribeMessageId: string;
 }
 export interface SyncWakeParams {
   /**

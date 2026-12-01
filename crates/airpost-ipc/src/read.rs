@@ -193,6 +193,45 @@ pub struct CountsGetResult {
     pub counts: BTreeMap<String, CategoryCounts>,
 }
 
+/// `subscriptions.list`. `accounts` null (or absent) means every account the engine holds.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+pub struct SubscriptionsListParams {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub accounts: Option<Vec<String>>,
+}
+
+/// One sender of list mail: an address that sent at least one stored message carrying a
+/// `List-Unsubscribe` header. The counts cover every non-draft message from the address in
+/// the accounts, header or not; the header is stored only once a body is fetched.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "camelCase")]
+pub struct Subscription {
+    /// The address, lowercased.
+    pub email: String,
+    /// The display name on the newest message, or "".
+    pub name: String,
+    pub count: i64,
+    pub unread: i64,
+    /// Unix seconds of the newest message.
+    pub last_received: i64,
+    /// The accounts the sender's mail is in.
+    pub accounts: Vec<String>,
+    /// The newest message carrying `List-Unsubscribe`, for `messages.unsubscribe`.
+    pub unsubscribe_account_id: String,
+    pub unsubscribe_message_id: String,
+    /// Which methods that header offers: `one-click`, `mailto`, `web`.
+    pub methods: Vec<String>,
+}
+
+/// The senders, most messages first (then newest first), at most [`SUBSCRIPTIONS_MAX`].
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+pub struct SubscriptionsListResult {
+    pub subscriptions: Vec<Subscription>,
+}
+
+/// The most rows `subscriptions.list` answers.
+pub const SUBSCRIPTIONS_MAX: usize = 1000;
+
 /// `tasks.list`: the stored tasks, the pending ones (`local`, `remote`) first, oldest queued
 /// first, then the finished ones, newest first. Every filter is optional: no
 /// `accountId` lists every account the engine holds, no `status` every status (`local`,

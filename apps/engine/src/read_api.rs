@@ -15,10 +15,12 @@ use airpost_ipc::{
     code, method, CategoriesListParams, CategoryCounts, ContactsSearchParams, ContactsSearchResult,
     CountsGetParams, CountsGetResult, ErrorObject, FoldersListResult, LabelsListResult,
     MessagesGetParams, MessagesGetResult, MetadataListParams, MetadataListResult, QueryResult,
-    Request as RpcRequest, SearchParams, SearchResult, TasksGetParams, TasksGetResult,
-    TasksListParams, TasksListResult, ThreadsGetParams, ThreadsGetResult, ThreadsListParams,
-    ThreadsListResult, READ_DEFAULT_LIMIT, READ_TIMEOUT_MS, REPLY_MAX_BYTES,
+    Request as RpcRequest, SearchParams, SearchResult, Subscription, SubscriptionsListParams,
+    SubscriptionsListResult, TasksGetParams, TasksGetResult, TasksListParams, TasksListResult,
+    ThreadsGetParams, ThreadsGetResult, ThreadsListParams, ThreadsListResult, READ_DEFAULT_LIMIT,
+    READ_TIMEOUT_MS, REPLY_MAX_BYTES, SUBSCRIPTIONS_MAX,
 };
+use airpost_net::unsubscribe::{self, Method};
 use airpost_store::model_query::{ModelQuery, QueryContext, QueryError, QueryOutput, SUMMARY};
 use airpost_store::read::{
     Category, CategoryTable, Cursor, InCategory, MetadataFilter, MetadataObject, ReadStore,
@@ -44,6 +46,7 @@ pub fn is_read_method(name: &str) -> bool {
             | method::CONTACTS_SEARCH
             | method::TASKS_GET
             | method::COUNTS_GET
+            | method::SUBSCRIPTIONS_LIST
             | method::TASKS_LIST
             | method::METADATA_LIST
             | method::QUERY
@@ -388,6 +391,7 @@ impl ReadApi {
                     .collect();
                 to_reply(CountsGetResult { counts })
             }
+            method::SUBSCRIPTIONS_LIST => self.subscriptions_list(req.params_as()?),
             method::TASKS_LIST => {
                 let p: TasksListParams = req.params_as()?;
                 let accounts = self.resolve_accounts(p.account_id.map(|a| vec![a]))?;
@@ -465,6 +469,44 @@ impl ReadApi {
                 ..Default::default()
             },
         })
+    }
+
+    fn subscriptions_list(&mut self, p: SubscriptionsListParams) -> Reply {
+        let accounts = self.resolve_accounts(p.accounts)?;
+        let senders = self
+            .store()?
+            .list_senders(&accounts, SUBSCRIPTIONS_MAX)
+            .map_err(internal)?;
+        let subscriptions = senders
+            .into_iter()
+            .map(|s| {
+                let methods = [Method::OneClick, Method::Mailto, Method::Web]
+                    .into_iter()
+                    .filter(|m| {
+                        unsubscribe::choose(
+                            Some(&s.list_unsubscribe),
+                            s.list_unsubscribe_post.as_deref(),
+                            Some(*m),
+                            crate::unsubscribe::allow_local(),
+                        )
+                        .is_some()
+                    })
+                    .map(|m| m.name().to_owned())
+                    .collect();
+                Subscription {
+                    email: s.email,
+                    name: s.name,
+                    count: s.count,
+                    unread: s.unread,
+                    last_received: s.last_received,
+                    accounts: s.accounts,
+                    unsubscribe_account_id: s.latest_account_id,
+                    unsubscribe_message_id: s.latest_message_id,
+                    methods,
+                }
+            })
+            .collect();
+        to_reply(SubscriptionsListResult { subscriptions })
     }
 
     fn metadata_list(&mut self, p: MetadataListParams) -> Reply {

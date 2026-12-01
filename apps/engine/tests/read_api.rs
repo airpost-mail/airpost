@@ -14,7 +14,7 @@ use std::time::Duration;
 
 use airpost_ipc::{
     code, feature, method, Client, CountsGetResult, MessagesGetResult, MetadataListResult,
-    QueryResult, TasksListResult, ThreadsGetResult, ThreadsListResult,
+    QueryResult, SubscriptionsListResult, TasksListResult, ThreadsGetResult, ThreadsListResult,
 };
 use rusqlite::{params, Connection};
 use serde_json::{json, Value};
@@ -869,6 +869,7 @@ fn hello_and_status_announce_the_features() {
     let hello = c.hello("read-api-test/1").unwrap();
     for f in [
         feature::COUNTS,
+        feature::SUBSCRIPTIONS,
         feature::TASKS_LIST,
         feature::METADATA_LIST,
         feature::MESSAGE_HIDDEN,
@@ -902,6 +903,119 @@ fn counts_get() {
     assert_eq!(mine, all);
     assert_eq!(
         error_code(&mut c, method::COUNTS_GET, json!({"accounts": [OTHER]})),
+        Some(code::UNKNOWN_ACCOUNT)
+    );
+    e.stop();
+}
+
+/// A message from `from` with optional `List-Unsubscribe` headers.
+fn insert_list_message(
+    c: &Connection,
+    id: &str,
+    from: (&str, &str),
+    date: i64,
+    unread: bool,
+    unsub: Option<(&str, Option<&str>)>,
+    draft: bool,
+) {
+    let mut data = json!({"id": id, "aid": ACCOUNT_ID, "__cls": "Message", "v": 1,
+        "threadId": "t:list", "date": date, "files": [],
+        "from": [{"email": from.0, "name": from.1}]});
+    if let Some((list, post)) = unsub {
+        data["hListUnsub"] = json!(list);
+        if let Some(post) = post {
+            data["hListUnsubPost"] = json!(post);
+        }
+    }
+    c.execute(
+        "INSERT INTO Message (id, accountId, version, data, date, threadId, unread, draft) \
+         VALUES (?, ?, 1, ?, ?, 't:list', ?, ?)",
+        params![id, ACCOUNT_ID, data.to_string(), date, unread, draft],
+    )
+    .unwrap();
+}
+
+#[test]
+fn subscriptions_list() {
+    let e = Engine::start();
+    {
+        let c = db(e.dir.path());
+        let news = ("News@Example.com", "News");
+        let web = "<https://example.com/u/1>";
+        // Three from News, one without the header and one unread; the newest with the
+        // header carries the one-click pair.
+        insert_list_message(&c, "n1", news, BASE_TS + 10, true, None, false);
+        insert_list_message(
+            &c,
+            "n2",
+            news,
+            BASE_TS + 20,
+            false,
+            Some((web, None)),
+            false,
+        );
+        insert_list_message(
+            &c,
+            "n3",
+            ("news@example.com", "News Weekly"),
+            BASE_TS + 30,
+            false,
+            Some((
+                "<mailto:u@example.com>, <https://example.com/u/3>",
+                Some("List-Unsubscribe=One-Click"),
+            )),
+            false,
+        );
+        insert_list_message(
+            &c,
+            "s1",
+            ("shop@example.com", ""),
+            BASE_TS + 40,
+            true,
+            Some(("<mailto:stop@example.com>", None)),
+            false,
+        );
+        // Neither a person without the header nor a draft makes a row.
+        insert_list_message(
+            &c,
+            "p1",
+            ("ann@example.com", "Ann"),
+            BASE_TS,
+            false,
+            None,
+            false,
+        );
+        insert_list_message(
+            &c,
+            "d1",
+            ("me@example.com", ""),
+            BASE_TS,
+            false,
+            Some((web, None)),
+            true,
+        );
+    }
+    let mut c = e.hello();
+    let r: SubscriptionsListResult = c.call_as(method::SUBSCRIPTIONS_LIST, json!({})).unwrap();
+    assert_eq!(
+        serde_json::to_value(&r).unwrap(),
+        json!({"subscriptions": [
+            {"email": "news@example.com", "name": "News Weekly", "count": 3, "unread": 1,
+             "lastReceived": BASE_TS + 30, "accounts": [ACCOUNT_ID],
+             "unsubscribeAccountId": ACCOUNT_ID, "unsubscribeMessageId": "n3",
+             "methods": ["one-click", "mailto", "web"]},
+            {"email": "shop@example.com", "name": "", "count": 1, "unread": 1,
+             "lastReceived": BASE_TS + 40, "accounts": [ACCOUNT_ID],
+             "unsubscribeAccountId": ACCOUNT_ID, "unsubscribeMessageId": "s1",
+             "methods": ["mailto"]},
+        ]})
+    );
+    assert_eq!(
+        error_code(
+            &mut c,
+            method::SUBSCRIPTIONS_LIST,
+            json!({"accounts": [OTHER]})
+        ),
         Some(code::UNKNOWN_ACCOUNT)
     );
     e.stop();

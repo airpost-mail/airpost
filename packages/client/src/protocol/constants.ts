@@ -22,6 +22,11 @@ export const Method = {
   TasksGet: 'tasks.get',
   /** Every `ThreadCounts` row of the accounts (`feature::COUNTS`). */
   CountsGet: 'counts.get',
+  /**
+   * Senders of list mail, one row per address across the accounts
+   * (`feature::SUBSCRIPTIONS`).
+   */
+  SubscriptionsList: 'subscriptions.list',
   /** Stored tasks by account, status, class or draft (`feature::TASKS_LIST`). */
   TasksList: 'tasks.list',
   /**
@@ -476,6 +481,8 @@ export const Feature = {
   Counts: 'counts',
   /** `tasks.list`. */
   TasksList: 'tasks-list',
+  /** `subscriptions.list`. */
+  Subscriptions: 'subscriptions',
   /** `metadata.list`. */
   MetadataList: 'metadata-list',
   /** `query`. Its `search.grammar: true` comes with `SEARCH_GRAMMAR`. */
@@ -969,6 +976,7 @@ export const METHOD_CLASSES = {
   'settings.get': 'open',
   'settings.set': 'open',
   'subscribe': 'open',
+  'subscriptions.list': 'open',
   'sync.wake': 'open',
   'task.cancel': 'open',
   'task.queue': 'open',

@@ -53,6 +53,25 @@ pub struct Counts {
     pub total: i64,
 }
 
+/// A sender of list mail, as [`ReadStore::list_senders`] reads it.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct ListSender {
+    /// Lowercased.
+    pub email: String,
+    /// The name on the newest message.
+    pub name: String,
+    pub count: i64,
+    pub unread: i64,
+    pub last_received: i64,
+    pub accounts: Vec<String>,
+    /// The newest message carrying `List-Unsubscribe`: account, id, and the header with its
+    /// `List-Unsubscribe-Post` companion.
+    pub latest_account_id: String,
+    pub latest_message_id: String,
+    pub list_unsubscribe: String,
+    pub list_unsubscribe_post: Option<String>,
+}
+
 /// A folder or label and its counts, `None` when it has no `ThreadCounts` row.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Category {
@@ -427,6 +446,60 @@ impl ReadStore {
             .prepare_cached("SELECT data FROM Message WHERE id = ? AND accountId = ?")?
             .query_row([id, account_id], |r| message_column(r, 0))
             .optional()?)
+    }
+
+    /// Every address in `accounts` that sent a non-draft message carrying
+    /// `List-Unsubscribe`, with the counts over all its non-draft messages there, most
+    /// messages first, then newest first, at most `limit`.
+    pub fn list_senders(&self, accounts: &[String], limit: usize) -> Result<Vec<ListSender>> {
+        if accounts.is_empty() {
+            return Ok(Vec::new());
+        }
+        let marks = placeholders(accounts.len());
+        // Note: SQLite takes the bare columns of a single-MAX() aggregate from the row
+        // holding the maximum, which is how `name` and the latest message are picked.
+        let sql = format!(
+            "WITH m AS (SELECT id, accountId, date, unread, \
+               lower(json_extract(data, '$.from[0].email')) AS email, \
+               json_extract(data, '$.from[0].name') AS name, \
+               json_extract(data, '$.hListUnsub') AS lu, \
+               json_extract(data, '$.hListUnsubPost') AS lup \
+               FROM Message WHERE draft IS NOT 1 AND accountId IN ({marks})), \
+             latest AS (SELECT email, accountId, id, lu, lup, MAX(date) FROM m \
+               WHERE lu IS NOT NULL AND email IS NOT NULL AND email != '' GROUP BY email), \
+             totals AS (SELECT email, name, COUNT(*) AS n, SUM(unread) AS u, MAX(date) AS d, \
+               group_concat(DISTINCT accountId) AS accts \
+               FROM m WHERE email IN (SELECT email FROM latest) GROUP BY email) \
+             SELECT t.email, t.name, t.n, t.u, t.d, t.accts, l.accountId, l.id, l.lu, l.lup \
+             FROM totals t INNER JOIN latest l ON l.email = t.email \
+             ORDER BY t.n DESC, t.d DESC, t.email ASC LIMIT ?"
+        );
+        let mut args: Vec<SqlValue> = accounts.iter().map(|a| SqlValue::Text(a.clone())).collect();
+        args.push(SqlValue::Integer(limit.max(1) as i64));
+        let mut stmt = self.conn.prepare(&sql)?;
+        let rows = stmt.query_map(params_from_iter(args), |r| {
+            let mut accts: Vec<String> = r
+                .get::<_, Option<String>>(5)?
+                .unwrap_or_default()
+                .split(',')
+                .filter(|a| !a.is_empty())
+                .map(str::to_owned)
+                .collect();
+            accts.sort();
+            Ok(ListSender {
+                email: r.get(0)?,
+                name: r.get::<_, Option<String>>(1)?.unwrap_or_default(),
+                count: r.get(2)?,
+                unread: r.get::<_, Option<i64>>(3)?.unwrap_or(0),
+                last_received: r.get::<_, Option<i64>>(4)?.unwrap_or(0),
+                accounts: accts,
+                latest_account_id: r.get(6)?,
+                latest_message_id: r.get(7)?,
+                list_unsubscribe: r.get(8)?,
+                list_unsubscribe_post: r.get(9)?,
+            })
+        })?;
+        Ok(rows.collect::<rusqlite::Result<_>>()?)
     }
 
     /// The `ThreadCounts` rows of the accounts' folders and labels, by category id. Rows of a

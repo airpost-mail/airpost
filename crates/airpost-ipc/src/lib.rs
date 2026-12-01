@@ -120,6 +120,9 @@ pub mod method {
         TASKS_GET = "tasks.get";
         /// Every `ThreadCounts` row of the accounts ([`feature::COUNTS`](crate::feature::COUNTS)).
         COUNTS_GET = "counts.get";
+        /// Senders of list mail, one row per address across the accounts
+        /// ([`feature::SUBSCRIPTIONS`](crate::feature::SUBSCRIPTIONS)).
+        SUBSCRIPTIONS_LIST = "subscriptions.list";
         /// Stored tasks by account, status, class or draft ([`feature::TASKS_LIST`](crate::feature::TASKS_LIST)).
         TASKS_LIST = "tasks.list";
         /// Messages or threads carrying a plugin's metadata
@@ -453,6 +456,8 @@ pub mod feature {
         COUNTS = "counts";
         /// `tasks.list`.
         TASKS_LIST = "tasks-list";
+        /// `subscriptions.list`.
+        SUBSCRIPTIONS = "subscriptions";
         /// `metadata.list`.
         METADATA_LIST = "metadata-list";
         /// `query`. Its `search.grammar: true` comes with [`SEARCH_GRAMMAR`].

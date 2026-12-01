@@ -7898,6 +7898,23 @@
           ],
           "type": "object"
         },
+        "subscriptions.list": {
+          "additionalProperties": false,
+          "description": "Senders of list mail, one row per address across the accounts\n(`feature::SUBSCRIPTIONS`).",
+          "properties": {
+            "params": {
+              "$ref": "#/$defs/SubscriptionsListParams"
+            },
+            "result": {
+              "$ref": "#/$defs/SubscriptionsListResult"
+            }
+          },
+          "required": [
+            "params",
+            "result"
+          ],
+          "type": "object"
+        },
         "sync.wake": {
           "additionalProperties": false,
           "properties": {
@@ -8455,6 +8472,7 @@
         "settings.get",
         "settings.set",
         "subscribe",
+        "subscriptions.list",
         "sync.wake",
         "task.cancel",
         "task.queue",
@@ -9054,6 +9072,98 @@
         "seq"
       ],
       "title": "SubscribeResult",
+      "type": "object"
+    },
+    "Subscription": {
+      "description": "One sender of list mail: an address that sent at least one stored message carrying a\n`List-Unsubscribe` header. The counts cover every non-draft message from the address in\nthe accounts, header or not; the header is stored only once a body is fetched.",
+      "properties": {
+        "accounts": {
+          "description": "The accounts the sender's mail is in.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "count": {
+          "format": "int64",
+          "type": "integer"
+        },
+        "email": {
+          "description": "The address, lowercased.",
+          "type": "string"
+        },
+        "lastReceived": {
+          "description": "Unix seconds of the newest message.",
+          "format": "int64",
+          "type": "integer"
+        },
+        "methods": {
+          "description": "Which methods that header offers: `one-click`, `mailto`, `web`.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "name": {
+          "description": "The display name on the newest message, or \"\".",
+          "type": "string"
+        },
+        "unread": {
+          "format": "int64",
+          "type": "integer"
+        },
+        "unsubscribeAccountId": {
+          "description": "The newest message carrying `List-Unsubscribe`, for `messages.unsubscribe`.",
+          "type": "string"
+        },
+        "unsubscribeMessageId": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "email",
+        "name",
+        "count",
+        "unread",
+        "lastReceived",
+        "accounts",
+        "unsubscribeAccountId",
+        "unsubscribeMessageId",
+        "methods"
+      ],
+      "title": "Subscription",
+      "type": "object"
+    },
+    "SubscriptionsListParams": {
+      "description": "`subscriptions.list`. `accounts` null (or absent) means every account the engine holds.",
+      "properties": {
+        "accounts": {
+          "items": {
+            "type": "string"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        }
+      },
+      "title": "SubscriptionsListParams",
+      "type": "object"
+    },
+    "SubscriptionsListResult": {
+      "description": "The senders, most messages first (then newest first), at most `SUBSCRIPTIONS_MAX`.",
+      "properties": {
+        "subscriptions": {
+          "items": {
+            "$ref": "#/$defs/Subscription"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "subscriptions"
+      ],
+      "title": "SubscriptionsListResult",
       "type": "object"
     },
     "SyncErrorJson": {
@@ -11028,6 +11138,11 @@
           "value": "tasks-list"
         },
         {
+          "description": "`subscriptions.list`.",
+          "name": "SUBSCRIPTIONS",
+          "value": "subscriptions"
+        },
+        {
           "description": "`metadata.list`.",
           "name": "METADATA_LIST",
           "value": "metadata-list"
@@ -11301,6 +11416,11 @@
           "description": "Every `ThreadCounts` row of the accounts (`feature::COUNTS`).",
           "name": "COUNTS_GET",
           "value": "counts.get"
+        },
+        {
+          "description": "Senders of list mail, one row per address across the accounts\n(`feature::SUBSCRIPTIONS`).",
+          "name": "SUBSCRIPTIONS_LIST",
+          "value": "subscriptions.list"
         },
         {
           "description": "Stored tasks by account, status, class or draft (`feature::TASKS_LIST`).",
@@ -12085,6 +12205,7 @@
       "settings.get": "open",
       "settings.set": "open",
       "subscribe": "open",
+      "subscriptions.list": "open",
       "sync.wake": "open",
       "task.cancel": "open",
       "task.queue": "open",

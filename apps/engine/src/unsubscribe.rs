@@ -70,7 +70,7 @@ impl Drop for Posting {
 
 /// Debug builds read `AIRPOST_ENGINE_UNSUBSCRIBE_ALLOW_LOCAL=1` so tests can POST to a local
 /// plain-http server.
-fn allow_local() -> bool {
+pub(crate) fn allow_local() -> bool {
     cfg!(debug_assertions)
         && std::env::var("AIRPOST_ENGINE_UNSUBSCRIBE_ALLOW_LOCAL").is_ok_and(|v| v == "1")
 }

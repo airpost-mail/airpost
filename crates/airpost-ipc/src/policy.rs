@@ -47,6 +47,7 @@ pub fn method_class(name: &str) -> MethodClass {
         | method::CONTACTS_SEARCH
         | method::TASKS_GET
         | method::COUNTS_GET
+        | method::SUBSCRIPTIONS_LIST
         | method::TASKS_LIST
         | method::METADATA_LIST
         | method::QUERY

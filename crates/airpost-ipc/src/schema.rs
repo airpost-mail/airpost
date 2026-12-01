@@ -71,6 +71,7 @@ fn methods(g: &mut SchemaGenerator) -> Vec<MethodSchema> {
         call::<ContactsSearchParams, ContactsSearchResult>(g, CONTACTS_SEARCH),
         call::<TasksGetParams, TasksGetResult>(g, TASKS_GET),
         call::<CountsGetParams, CountsGetResult>(g, COUNTS_GET),
+        call::<SubscriptionsListParams, SubscriptionsListResult>(g, SUBSCRIPTIONS_LIST),
         call::<TasksListParams, TasksListResult>(g, TASKS_LIST),
         call::<MetadataListParams, MetadataListResult>(g, METADATA_LIST),
         call::<QueryParams, QueryResult>(g, QUERY),
