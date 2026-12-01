@@ -474,17 +474,44 @@ impl System {
         format!("{}/{}", Self::gui_domain(), u.name)
     }
 
+    /// Bootstraps the plist. launchctl answers "5: Input/output error" when the label is still
+    /// loaded, either because it already was or because a `bootout` just before hasn't finished
+    /// tearing the job down. So retry briefly, and count a job that ends up loaded as success.
     fn bootstrap(u: &UnitRef) -> std::result::Result<(), String> {
-        Self::run(
-            "launchctl",
-            &["bootstrap", &Self::gui_domain(), &u.unit.to_string_lossy()],
-        )
+        let plist = u.unit.to_string_lossy();
+        let mut last = String::new();
+        for attempt in 0..5 {
+            match Self::run("launchctl", &["bootstrap", &Self::gui_domain(), &plist]) {
+                Ok(()) => return Ok(()),
+                Err(e) => last = e,
+            }
+            if Self::run("launchctl", &["print", &Self::target(u)]).is_ok() {
+                return Ok(());
+            }
+            std::thread::sleep(std::time::Duration::from_millis(200 * (attempt + 1)));
+        }
+        Err(last)
     }
 
     fn systemctl(args: &[&str]) -> std::result::Result<(), String> {
         let mut all = vec!["--user"];
         all.extend_from_slice(args);
         Self::run("systemctl", &all)
+    }
+
+    /// Whether the manager has the unit loaded now (launchd `print`, systemd `is-enabled`); None
+    /// when it can't be asked. A plist in ~/Library/LaunchAgents isn't loaded until login or a
+    /// `bootstrap`, so an installed unit can be neither running nor waiting for connections.
+    pub fn loaded(u: &UnitRef) -> Option<bool> {
+        if cfg!(test) {
+            return None;
+        }
+        Some(match u.manager {
+            Manager::Launchd => Self::run("launchctl", &["print", &Self::target(u)]).is_ok(),
+            Manager::Systemd => {
+                Self::systemctl(&["is-enabled", "--quiet", &Self::enabled_unit(u)]).is_ok()
+            }
+        })
     }
 
     /// `name.socket`, or `name.service` for a unit that starts at login.

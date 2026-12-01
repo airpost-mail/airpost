@@ -804,6 +804,10 @@ fn status_row(
     let unit = place.map(|p| kind.unit_ref(p));
     let text = unit.as_ref().and_then(|u| fs::read_to_string(&u.unit).ok());
     let installed = text.is_some();
+    let loaded = match (place, &unit) {
+        (Some(p), Some(u)) if installed && p.load => service::System::loaded(u),
+        _ => None,
+    };
     let (unit_bin, unit_profile) = match (place, &text) {
         (Some(p), Some(t)) => (
             units::read_program(p.manager, t).map(PathBuf::from),
@@ -872,7 +876,8 @@ fn status_row(
         "port": port,
         "unit": unit.filter(|_| installed).map(|u| u.unit),
         "bin": unit_bin.or(ours),
-        "onDemand": installed && kind.on_demand(),
+        "loaded": loaded,
+        "onDemand": installed && kind.on_demand() && loaded != Some(false),
         "owner": owner,
         "build": live.and_then(|l| l.build),
         "warnings": warnings,
@@ -884,8 +889,11 @@ pub fn print_status_rows(ctx: &Ctx, rows: &[Value]) {
     let mut table = Table::new(vec!["SERVICE", "STATE", "PID", "URL", "BINARY"], 4);
     for r in rows {
         let state = match (r["running"] == true, r["installed"] == true) {
+            // A process its unit didn't start, e.g. the app's own engine.
+            (true, true) if r["loaded"] == false => "running (not from the unit)",
             (true, _) => "running",
             (false, true) if r["onDemand"] == true => "on demand",
+            (false, true) if r["loaded"] == false => "not loaded",
             (false, true) => "stopped",
             (false, false) => "not installed",
         };
