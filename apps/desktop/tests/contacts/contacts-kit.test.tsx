@@ -117,13 +117,13 @@ describe('Contacts on the UI kit', function () {
   });
 
   describe('AddContactToolbar', () => {
-    it('is disabled in the unified view and keeps its explanation as the tooltip trigger', () => {
+    it('targets the first account in the unified view, with the wrapper as the tooltip trigger', () => {
       spyOn(Store, 'perspective').andReturn({ type: 'unified' });
       const { container } = render(<AddToolbar />);
       const button = container.querySelector<HTMLButtonElement>('button.btn-new-contact');
       expect(button.getAttribute('data-slot')).toBe('button');
-      expect(button.disabled).toBe(true);
-      expect(button.getAttribute('aria-label')).toBe('Select an account to add a contact.');
+      expect(button.disabled).toBe(false);
+      expect(button.getAttribute('aria-label')).toBe('New contact in tester@example.com');
       // The wrapper span is the trigger, since the disabled button takes no pointer events.
       const trigger = button.parentElement;
       expect(trigger.getAttribute('data-slot')).toBe('tooltip-trigger');

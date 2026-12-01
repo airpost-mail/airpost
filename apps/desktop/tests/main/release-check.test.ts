@@ -1,5 +1,6 @@
 import {
   compareVersions,
+  stripCommitHash,
   pickLatestRelease,
   pickAsset,
   notesExcerpt,
@@ -25,6 +26,13 @@ describe('release-check', function () {
       expect(compareVersions('0.1.2', '0.1.2-abc')).toBeGreaterThan(0);
       expect(compareVersions('0.1.2-beta.1', '0.1.2')).toBeLessThan(0);
       expect(compareVersions('0.1.3', '0.1.2-abc')).toBeGreaterThan(0);
+    });
+
+    it('does not offer the running version, whose commit hash is a build tag', () => {
+      const running = stripCommitHash('0.1.3-1f696a1d6');
+      expect(running).toBe('0.1.3');
+      expect(compareVersions('0.1.3', running)).toBe(0);
+      expect(stripCommitHash('0.2.0-beta.1')).toBe('0.2.0-beta.1');
     });
 
     it('treats unparseable versions as equal', () => {

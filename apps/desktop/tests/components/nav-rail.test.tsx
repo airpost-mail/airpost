@@ -119,13 +119,12 @@ describe('NavRail', function navRailSpec() {
   });
 
   describe('items', () => {
-    it('opens the Contacts window from a Contacts item that is never active', () => {
-      const contacts = railItem('Contacts');
-      expect(contacts).not.toBe(null);
-      expect(contacts.classList.contains('active')).toBe(false);
+    it('sends its command when clicked', () => {
+      const mail = railItem('Mail');
+      expect(mail).not.toBe(null);
 
-      Simulate.click(contacts);
-      expect(ipcRenderer.send).toHaveBeenCalledWith('command', 'application:show-contacts');
+      Simulate.click(mail);
+      expect(ipcRenderer.send).toHaveBeenCalledWith('command', 'application:show-mail');
     });
 
     it('lights up Mail only while the mailbox is the root sheet', () => {
@@ -133,12 +132,10 @@ describe('NavRail', function navRailSpec() {
       spyOn(FocusedPerspectiveStore, 'isShowingMail').andCallFake(() => showingMail);
       WorkspaceStore.trigger();
       expect(railItem('Mail').classList.contains('active')).toBe(true);
-      expect(railItem('Contacts').classList.contains('active')).toBe(false);
 
       showingMail = false;
       setStack([fakeSheet('Calendar')]);
       expect(railItem('Mail').classList.contains('active')).toBe(false);
-      expect(railItem('Contacts').classList.contains('active')).toBe(false);
     });
   });
 });
