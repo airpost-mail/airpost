@@ -1946,8 +1946,8 @@ fn refusing_imap_server() -> (u16, std::sync::Arc<std::sync::atomic::AtomicUsize
     (port, logins)
 }
 
-/// Refused credentials stop the account with `authFailed` and no retry, whatever the restart
-/// delay; only `account.add` runs it again.
+/// Refused credentials stop the account with `authFailed` (a plain refusal after a few quick
+/// retries) and no further retry, whatever the restart delay; only `account.add` runs it again.
 #[test]
 fn an_auth_failure_stops_the_account_until_it_is_added_again() {
     use std::sync::atomic::Ordering;
@@ -1961,8 +1961,9 @@ fn an_auth_failure_stops_the_account_until_it_is_added_again() {
     let mut sub = e.hello();
     sub.subscribe(&SubscribeParams::default()).unwrap();
     e.parent.add(refused.clone());
-    let stopped = next_matching(&mut sub, |v| is_state(v, A, "stopped"));
-    assert_eq!(stopped["params"]["authFailed"], true, "{stopped}");
+    let stopped = next_matching(&mut sub, |v| {
+        is_state(v, A, "stopped") && v["params"]["authFailed"] == true
+    });
     assert!(stopped["params"].get("retryAt").is_none(), "{stopped}");
     assert_eq!(stopped["params"]["error"]["key"], "ErrorAuthentication");
     let after_stop = logins.load(Ordering::SeqCst);
@@ -1976,8 +1977,9 @@ fn an_auth_failure_stops_the_account_until_it_is_added_again() {
     assert_eq!(list["accounts"][0]["authFailed"], true, "{list}");
 
     e.parent.add(refused);
-    let stopped = next_matching(&mut sub, |v| is_state(v, A, "stopped"));
-    assert_eq!(stopped["params"]["authFailed"], true, "{stopped}");
+    next_matching(&mut sub, |v| {
+        is_state(v, A, "stopped") && v["params"]["authFailed"] == true
+    });
     assert!(logins.load(Ordering::SeqCst) > after_stop);
     e.stop();
 }

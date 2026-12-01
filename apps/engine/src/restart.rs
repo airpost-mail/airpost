@@ -27,6 +27,12 @@ const AUTH_KEYS: [&str; 5] = [
     "ErrorOutlookLoginViaWebBrowser",
     "ErrorTiscaliSimplePassword",
 ];
+/// Plain login refusals. Outlook.com/Hotmail refuses a valid XOAUTH2 token on one IMAP
+/// connection now and then while accepting it on the next, so these only count as refused
+/// credentials after [`SOFT_AUTH_LIMIT`] of them in [`CRASH_WINDOW`]; before that the
+/// account is retried like any other stop.
+const SOFT_AUTH_KEYS: [&str; 2] = ["ErrorAuthentication", "ErrorAuthenticationRequired"];
+pub const SOFT_AUTH_LIMIT: usize = 3;
 /// The token manager's key for a refresh the provider answered with an error.
 const OAUTH_KEY: &str = "invalid-xoauth2-resp";
 
@@ -41,23 +47,34 @@ pub enum Decision {
 #[derive(Debug, Default)]
 pub struct History {
     stops: VecDeque<Instant>,
+    soft_auth: VecDeque<Instant>,
+}
+
+fn prune(q: &mut VecDeque<Instant>, now: Instant) {
+    while q
+        .front()
+        .is_some_and(|t| now.duration_since(*t) > CRASH_WINDOW)
+    {
+        q.pop_front();
+    }
 }
 
 impl History {
     /// Records a stop at `now` with `error` (the `account.state` error) and decides what
     /// follows.
     pub fn record(&mut self, error: Option<&Value>, now: Instant, base: Duration) -> Decision {
-        if error.is_some_and(is_auth_failure) {
-            return Decision::AuthFailed;
+        if let Some(error) = error.filter(|e| is_auth_failure(e)) {
+            if !is_soft_auth_failure(error) {
+                return Decision::AuthFailed;
+            }
+            self.soft_auth.push_back(now);
+            prune(&mut self.soft_auth, now);
+            if self.soft_auth.len() >= SOFT_AUTH_LIMIT {
+                return Decision::AuthFailed;
+            }
         }
         self.stops.push_back(now);
-        while self
-            .stops
-            .front()
-            .is_some_and(|t| now.duration_since(*t) > CRASH_WINDOW)
-        {
-            self.stops.pop_front();
-        }
+        prune(&mut self.stops, now);
         if self.stops.len() >= CRASH_LIMIT {
             return Decision::GiveUp;
         }
@@ -76,6 +93,19 @@ pub fn base_delay() -> Duration {
         .ok()
         .and_then(|v| v.parse::<u64>().ok())
         .map_or(BASE_DELAY, Duration::from_millis)
+}
+
+/// Whether an auth failure is a bare login refusal, which may be transient.
+fn is_soft_auth_failure(error: &Value) -> bool {
+    let key = error.get("key").and_then(Value::as_str).unwrap_or_default();
+    let info = error
+        .get("debuginfo")
+        .and_then(Value::as_str)
+        .unwrap_or_default();
+    SOFT_AUTH_KEYS.contains(&key)
+        && !info.contains("invalid_grant")
+        && !info.contains("Response Code: 401")
+        && !info.contains("Response Code: 403")
 }
 
 /// Whether a stop's error is the server refusing the account's credentials.
@@ -148,8 +178,40 @@ mod tests {
             Decision::RetryIn(_)
         ));
         assert_eq!(
-            h.record(Some(&json!({"key": "ErrorAuthentication"})), t, base),
+            h.record(
+                Some(&json!({"key": "ErrorOutlookLoginViaWebBrowser"})),
+                t,
+                base
+            ),
             Decision::AuthFailed
         );
+    }
+
+    #[test]
+    fn plain_login_refusals_retry_before_failing() {
+        let mut h = History::default();
+        let t = Instant::now();
+        let base = Duration::from_secs(5);
+        let auth = json!({"key": "ErrorAuthentication", "debuginfo": "loginIfNeeded"});
+        assert!(matches!(
+            h.record(Some(&auth), t, base),
+            Decision::RetryIn(_)
+        ));
+        assert!(matches!(
+            h.record(Some(&auth), t + Duration::from_secs(10), base),
+            Decision::RetryIn(_)
+        ));
+        assert_eq!(
+            h.record(Some(&auth), t + Duration::from_secs(30), base),
+            Decision::AuthFailed
+        );
+        // Spread out past the window, they keep retrying.
+        let mut h = History::default();
+        for i in 0..4 {
+            assert!(matches!(
+                h.record(Some(&auth), t + Duration::from_secs(i * 400), base),
+                Decision::RetryIn(_)
+            ));
+        }
     }
 }
