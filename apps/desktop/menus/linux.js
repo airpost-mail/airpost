@@ -246,6 +246,7 @@ module.exports = {
       label: localized('Help'),
       submenu: [
         { label: 'VERSION', enabled: false },
+        { label: localized('Check for Updates'), command: 'application:check-for-update' },
         { type: 'separator' },
         { label: localized('Airpost Help'), command: 'application:view-help' },
         { label: localized('Report an Issue'), command: 'application:view-community' },

@@ -50,6 +50,13 @@ export default function PreferencesGeneral(props: {
       <SettingsSection title={localized('Startup')}>
         <LaunchOnStartRow />
         <BackgroundRow />
+        <ConfigSwitchRow
+          keyPath="core.workspace.checkForUpdates"
+          label={localized('Check for updates automatically')}
+          description={localized(
+            'Once a day at startup. Airpost only tells you; it never installs.'
+          )}
+        />
       </SettingsSection>
 
       <SettingsSection title={localized('Default mail app')}>

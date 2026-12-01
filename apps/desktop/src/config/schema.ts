@@ -80,6 +80,11 @@ export default {
             type: 'boolean',
             default: true,
           },
+          checkForUpdates: {
+            type: 'boolean',
+            default: true,
+            title: localized('Check for updates automatically'),
+          },
           systemTray: {
             type: 'boolean',
             default: true,

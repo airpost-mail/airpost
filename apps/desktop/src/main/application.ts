@@ -27,6 +27,7 @@ import FileListCache from './windows/file-list-cache';
 import ConfigMigrator from '../config/migrator';
 import ApplicationMenu from './platform/application-menu';
 import AutoUpdateManager from './autoupdate/manager';
+import ReleaseChecker from './autoupdate/release-check';
 import SystemAccentWatcher from './platform/accent-watcher';
 import SystemTrayManager from './platform/system-tray';
 import { DefaultClientHelper } from '../platform/default-client-helper';
@@ -146,6 +147,7 @@ export default class Application extends EventEmitter {
   assetProtocolHandler!: AssetProtocolHandler;
   windowManager!: WindowManager;
   autoUpdateManager!: AutoUpdateManager;
+  releaseChecker!: ReleaseChecker;
   systemAccentWatcher!: SystemAccentWatcher;
   systemTrayManager!: SystemTrayManager;
   windowsTaskbarManager?: WindowsTaskbarManager;
@@ -281,6 +283,15 @@ export default class Application extends EventEmitter {
 
     guardAuxiliaryWindowNavigation();
     this.autoUpdateManager = new AutoUpdateManager(version, config, specMode);
+    this.releaseChecker = new ReleaseChecker(version, this.configDirPath, this.resourcePath);
+    if (
+      !specMode &&
+      !this.devMode &&
+      this.autoUpdateManager.getState() === 'unsupported' &&
+      config.get('core.workspace.checkForUpdates') !== false
+    ) {
+      setTimeout(() => this.releaseChecker.checkInBackground(), 30 * 1000);
+    }
     this.applicationMenu = new ApplicationMenu(version);
     this.windowManager = new WindowManager({
       resourcePath: this.resourcePath,
@@ -789,6 +800,10 @@ export default class Application extends EventEmitter {
     });
 
     this.on('application:check-for-update', () => {
+      if (this.autoUpdateManager.getState() === 'unsupported') {
+        this.releaseChecker.checkManually();
+        return;
+      }
       this.autoUpdateManager.check();
     });
 

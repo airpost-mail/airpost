@@ -213,6 +213,7 @@ export default class ApplicationMenu {
       case 'idle':
       case 'error':
       case 'no-update-available':
+      case 'unsupported': // the feedless GitHub check (release-check.ts) handles it
         checkForUpdateItem.visible = true;
         break;
       case 'checking':
